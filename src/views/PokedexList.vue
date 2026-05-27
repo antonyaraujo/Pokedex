@@ -2,7 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import PokemonCard from '@/components/PokemonCard.vue'
-import { loadInitial, getAllEntries, usePokedexState } from '@/composables/usePokedex'
+import { loadInitial, getAllEntries, usePokedexState, crawlPokemon } from '@/composables/usePokedex'
 
 const state = usePokedexState()
 const router = useRouter()
@@ -14,8 +14,37 @@ const filterStatus = ref('all') // 'all', 'crawled', 'uncrawled'
 const filterCategory = ref('all')
 const filterType = ref('all')
 
+const showAddModal = ref(false)
+const newPokemonName = ref('')
+const isAdding = ref(false)
+const addError = ref('')
+
+async function handleAddPokemon() {
+  const name = newPokemonName.value.trim()
+  if (!name) return
+
+  isAdding.value = true
+  addError.value = ''
+
+  try {
+    const result = await crawlPokemon(name)
+    if (result) {
+      showAddModal.value = false
+      newPokemonName.value = ''
+      router.push({ name: 'pokemon-detail', params: { name: result.name } })
+    } else {
+      addError.value = `Could not find or crawl "${name}".`
+    }
+  } catch (err) {
+    console.error('Crawl failed:', err)
+    addError.value = err.message || 'Failed to fetch Pokémon'
+  } finally {
+    isAdding.value = false
+  }
+}
+
 onMounted(() => {
-  loadInitial()
+  loadInitial(true)
 })
 
 const entries = computed(() => {
@@ -83,11 +112,18 @@ const totalCount = computed(() => entries.value.length)
     <div class="header">
       <div class="title-row">
         <h1 class="title">Pokédex</h1>
-        <button @click="router.push('/about')" class="info-btn" title="Sobre o Projeto">
-          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </button>
+        <div class="header-actions">
+          <button @click="showAddModal = true" class="add-btn" title="Add Pokémon">
+            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path d="M12 4v16m8-8H4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button @click="router.push('/about')" class="info-btn" title="About the Project">
+            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
       </div>
       <p class="subtitle">
         Search for a Pokémon by name or using its National Pokédex number.
@@ -107,7 +143,7 @@ const totalCount = computed(() => entries.value.length)
             id="search-input"
           />
         </div>
-        <button @click="showFilterModal = true" class="filter-btn" id="filter-button" title="Filtros">
+        <button @click="showFilterModal = true" class="filter-btn" id="filter-button" title="Filters">
           <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path d="M4 6h16M7 12h10M10 18h4" stroke-linecap="round"/>
           </svg>
@@ -125,7 +161,16 @@ const totalCount = computed(() => entries.value.length)
 
     <!-- Loading state -->
     <div v-if="state.initialLoading" class="loading-state">
-      <div class="spinner"></div>
+      <div class="pokeball-spinner">
+        <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M 5,50 A 45,45 0 0,1 95,50 Z" fill="#FF4B4B" />
+          <path d="M 5,50 A 45,45 0 0,0 95,50 Z" fill="#FFFFFF" />
+          <line x1="5" y1="50" x2="95" y2="50" stroke="#333333" stroke-width="8" />
+          <circle cx="50" cy="50" r="45" stroke="#333333" stroke-width="8" fill="none" />
+          <circle cx="50" cy="50" r="14" fill="#FFFFFF" stroke="#333333" stroke-width="8" />
+          <circle cx="50" cy="50" r="5" fill="#FFFFFF" stroke="#BBBBBB" stroke-width="2" />
+        </svg>
+      </div>
       <p>Loading Pokédex...</p>
     </div>
 
@@ -169,7 +214,7 @@ const totalCount = computed(() => entries.value.length)
     <div v-if="showFilterModal" class="modal-overlay" @click.self="showFilterModal = false">
       <div class="modal-content animate-pop">
         <div class="modal-header">
-          <h3 class="modal-title">Filtros</h3>
+          <h3 class="modal-title">Filters</h3>
           <button @click="showFilterModal = false" class="close-btn">
             <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
           </button>
@@ -178,29 +223,80 @@ const totalCount = computed(() => entries.value.length)
         <div class="filter-group">
           <label>Status</label>
           <div class="status-options">
-            <button :class="{ active: filterStatus === 'all' }" @click="filterStatus = 'all'">Todos</button>
-            <button :class="{ active: filterStatus === 'crawled' }" @click="filterStatus = 'crawled'">Descobertos</button>
-            <button :class="{ active: filterStatus === 'uncrawled' }" @click="filterStatus = 'uncrawled'">Desconhecidos</button>
+            <button :class="{ active: filterStatus === 'all' }" @click="filterStatus = 'all'">All</button>
+            <button :class="{ active: filterStatus === 'crawled' }" @click="filterStatus = 'crawled'">Discovered</button>
+            <button :class="{ active: filterStatus === 'uncrawled' }" @click="filterStatus = 'uncrawled'">Unknown</button>
           </div>
         </div>
 
         <div class="filter-group">
-          <label>Tipo (Apenas Descobertos)</label>
+          <label>Type (Discovered Only)</label>
           <select v-model="filterType" class="filter-select">
-            <option value="all">Todos os Tipos</option>
+            <option value="all">All Types</option>
             <option v-for="type in availableTypes" :key="type" :value="type">{{ type }}</option>
           </select>
         </div>
 
         <div class="filter-group">
-          <label>Categoria (Apenas Descobertos)</label>
+          <label>Category (Discovered Only)</label>
           <select v-model="filterCategory" class="filter-select">
-            <option value="all">Todas as Categorias</option>
+            <option value="all">All Categories</option>
             <option v-for="cat in availableCategories" :key="cat" :value="cat">{{ cat }}</option>
           </select>
         </div>
 
-        <button @click="showFilterModal = false" class="apply-btn">Aplicar Filtros</button>
+        <button @click="showFilterModal = false" class="apply-btn">Apply Filters</button>
+      </div>
+    </div>
+
+    <!-- Add Pokemon Modal -->
+    <div v-if="showAddModal" class="modal-overlay" @click.self="!isAdding && (showAddModal = false)">
+      <div class="modal-content animate-pop">
+        <div class="modal-header">
+          <h3 class="modal-title">Add Pokémon</h3>
+          <button v-if="!isAdding" @click="showAddModal = false" class="close-btn">
+            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+          </button>
+        </div>
+
+        <div v-if="isAdding" class="modal-loading">
+          <div class="pokeball-spinner">
+            <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M 5,50 A 45,45 0 0,1 95,50 Z" fill="#FF4B4B" />
+              <path d="M 5,50 A 45,45 0 0,0 95,50 Z" fill="#FFFFFF" />
+              <line x1="5" y1="50" x2="95" y2="50" stroke="#333333" stroke-width="8" />
+              <circle cx="50" cy="50" r="45" stroke="#333333" stroke-width="8" fill="none" />
+              <circle cx="50" cy="50" r="14" fill="#FFFFFF" stroke="#333333" stroke-width="8" />
+              <circle cx="50" cy="50" r="5" fill="#FFFFFF" stroke="#BBBBBB" stroke-width="2" />
+            </svg>
+          </div>
+          <p class="loading-text">Fetching data for <strong>{{ newPokemonName }}</strong>...</p>
+          <span class="loading-subtext">This may take a few seconds</span>
+        </div>
+
+        <div v-else>
+          <div class="filter-group">
+            <label for="new-pokemon-name">Pokémon Name</label>
+            <input
+              v-model="newPokemonName"
+              type="text"
+              id="new-pokemon-name"
+              placeholder="Ex: Mewtwo, Charizard"
+              class="modal-input"
+              @keyup.enter="handleAddPokemon"
+              autofocus
+            />
+          </div>
+
+          <p v-if="addError" class="modal-error-text">{{ addError }}</p>
+
+          <div class="modal-actions-horizontal">
+            <button @click="showAddModal = false" class="modal-btn-cancel">Cancel</button>
+            <button @click="handleAddPokemon" class="apply-btn-inline" :disabled="!newPokemonName.trim()">
+              Add
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -232,7 +328,13 @@ const totalCount = computed(() => entries.value.length)
   letter-spacing: -0.5px;
 }
 
-.info-btn {
+.header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.add-btn, .info-btn {
   background: none;
   border: none;
   color: #B0B0B0;
@@ -245,12 +347,12 @@ const totalCount = computed(() => entries.value.length)
   justify-content: center;
 }
 
-.info-btn:hover {
+.add-btn:hover, .info-btn:hover {
   color: #4F5B93;
   background: #F0F2F8;
 }
 
-.info-btn svg {
+.add-btn svg, .info-btn svg {
   width: 24px;
   height: 24px;
 }
@@ -277,6 +379,7 @@ const totalCount = computed(() => entries.value.length)
   border-radius: 14px;
   padding: 0 14px;
   height: 44px;
+  min-width: 0;
 }
 
 .search-icon {
@@ -295,6 +398,7 @@ const totalCount = computed(() => entries.value.length)
   color: #333;
   padding: 0 10px;
   font-family: inherit;
+  min-width: 0;
 }
 
 .search-bar input::placeholder {
@@ -635,5 +739,99 @@ const totalCount = computed(() => entries.value.length)
 
 .animate-pop {
   animation: pop 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ====== ADD POKEMON MODAL ====== */
+.modal-input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #EAEAEA;
+  background: #FFFFFF;
+  font-size: 13px;
+  font-weight: 600;
+  color: #444;
+  outline: none;
+  margin-top: 4px;
+  font-family: inherit;
+}
+
+.modal-input:focus {
+  border-color: #4F5B93;
+}
+
+.modal-error-text {
+  font-size: 12px;
+  color: #FF4444;
+  margin-top: 8px;
+  margin-bottom: 8px;
+  text-align: left;
+}
+
+.modal-actions-horizontal {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.modal-btn-cancel {
+  flex: 1;
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  border: none;
+  background: #F0F0F0;
+  color: #666;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  font-family: inherit;
+}
+
+.modal-btn-cancel:hover {
+  opacity: 0.85;
+}
+
+.apply-btn-inline {
+  flex: 1;
+  padding: 12px;
+  border-radius: 12px;
+  background: #4F5B93;
+  color: white;
+  border: none;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, opacity 0.2s;
+  font-family: inherit;
+}
+
+.apply-btn-inline:hover:not(:disabled) {
+  background: #3D4A7A;
+}
+
+.apply-btn-inline:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.modal-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 0;
+  text-align: center;
+}
+
+.loading-text {
+  font-size: 13px;
+  color: #555;
+  margin-top: 12px;
+}
+
+.loading-subtext {
+  font-size: 11px;
+  color: #AAA;
+  margin-top: 4px;
 }
 </style>

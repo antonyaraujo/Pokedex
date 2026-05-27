@@ -9,10 +9,12 @@ import * as api from '@/api/pokeApi'
 const state = reactive({
   allNames: [],
   crawled: {},
-  initialLoading: false,
+  initialLoading: true,
   initialLoaded: false,
   error: null,
 })
+
+let isFetching = false
 
 /* Whether initial data has been loaded */
 export function isLoaded() {
@@ -31,8 +33,9 @@ export function getError() {
  * Load the name list + all crawled Pokémon in parallel.
  * Safe to call multiple times; will only fetch once.
  */
-export async function loadInitial() {
-  if (state.initialLoaded || state.initialLoading) return
+export async function loadInitial(force = false) {
+  if (!force && (state.initialLoaded || isFetching)) return
+  isFetching = true
   state.initialLoading = true
   state.error = null
 
@@ -54,9 +57,10 @@ export async function loadInitial() {
     state.initialLoaded = true
   } catch (err) {
     console.error('Failed to load initial data:', err)
-    state.error = err.message || 'Erro ao carregar dados'
+    state.error = err.message || 'Failed to load data'
   } finally {
     state.initialLoading = false
+    isFetching = false
   }
 }
 
@@ -95,6 +99,10 @@ export async function crawlPokemon(name) {
     result.pokemons.forEach(p => {
       if (p && p.name) {
         state.crawled[p.name] = p
+        // Add name to allNames list if it's not already present
+        if (!state.allNames.some(n => n.toLowerCase() === p.name.toLowerCase())) {
+          state.allNames.push(p.name)
+        }
       }
     })
     // Return the first matching one

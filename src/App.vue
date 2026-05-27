@@ -53,11 +53,10 @@ import { RouterView } from 'vue-router'
   overflow-x: hidden;
 }
 
-@media (max-width: 420px) {
+@media (max-width: 480px) {
   .phone-frame {
-    border-radius: 0;
-    height: 100vh;
-    max-height: 100vh;
+    border-radius: 24px;
+    max-height: calc(100vh - 24px);
   }
 }
 </style>

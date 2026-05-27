@@ -117,8 +117,8 @@ async function confirmDelete() {
     removeCrawled(name)
     goBack()
   } catch (err) {
-    console.error('Erro ao deletar:', err)
-    alert(err.message || 'Falha ao deletar Pokémon')
+    console.error('Error deleting:', err)
+    alert(err.message || 'Failed to delete Pokémon')
   } finally {
     deleting.value = false
   }
@@ -156,13 +156,22 @@ const tabs = [
   <div class="pokemon-detail-wrapper">
     <!-- Loading / Crawling state -->
     <div v-if="loading || crawling" class="state-screen">
-      <div class="spinner"></div>
+      <div class="pokeball-spinner">
+        <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M 5,50 A 45,45 0 0,1 95,50 Z" fill="#FF4B4B" />
+          <path d="M 5,50 A 45,45 0 0,0 95,50 Z" fill="#FFFFFF" />
+          <line x1="5" y1="50" x2="95" y2="50" stroke="#333333" stroke-width="8" />
+          <circle cx="50" cy="50" r="45" stroke="#333333" stroke-width="8" fill="none" />
+          <circle cx="50" cy="50" r="14" fill="#FFFFFF" stroke="#333333" stroke-width="8" />
+          <circle cx="50" cy="50" r="5" fill="#FFFFFF" stroke="#BBBBBB" stroke-width="2" />
+        </svg>
+      </div>
       <p v-if="crawling" class="state-text">
-      Discovering <strong>{{ pokemonName }}</strong>...
-    </p>
-    <p v-else class="state-text">Loading...</p>
-    <p v-if="crawling" class="state-sub">Crawling data from Bulbapedia</p>
-  </div>
+        Discovering <strong>{{ pokemonName }}</strong>...
+      </p>
+      <p v-else class="state-text">Loading...</p>
+      <p v-if="crawling" class="state-sub">Crawling data from Bulbapedia</p>
+    </div>
 
   <!-- Error state -->
   <div v-else-if="error" class="state-screen">
@@ -192,7 +201,7 @@ const tabs = [
             <path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </button>
-        <button @click="handleDelete" class="delete-btn" :disabled="deleting" title="Deletar Pokémon">
+        <button @click="handleDelete" class="delete-btn" :disabled="deleting" title="Delete Pokémon">
           <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
@@ -366,11 +375,11 @@ const tabs = [
   <!-- Custom Delete Modal -->
   <div v-if="showDeleteModal" class="modal-overlay">
     <div class="modal-content animate-pop">
-      <h3 class="modal-title">Deletar Pokémon</h3>
-      <p class="modal-text">Tem certeza que deseja deletar <strong>{{ pokemonName }}</strong> da sua Pokédex? Esta ação não pode ser desfeita.</p>
+      <h3 class="modal-title">Delete Pokémon</h3>
+      <p class="modal-text">Are you sure you want to delete <strong>{{ pokemonName }}</strong> from your Pokédex? This action cannot be undone.</p>
       <div class="modal-actions">
-        <button @click="showDeleteModal = false" class="modal-btn-cancel">Cancelar</button>
-        <button @click="confirmDelete" class="modal-btn-confirm">Deletar</button>
+        <button @click="showDeleteModal = false" class="modal-btn-cancel">Cancel</button>
+        <button @click="confirmDelete" class="modal-btn-confirm">Delete</button>
       </div>
     </div>
   </div>
