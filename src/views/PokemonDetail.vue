@@ -136,13 +136,19 @@ const evolutionPrevious = computed(() => {
 })
 
 const evolutionNext = computed(() => {
-  if (!pokemon.value?.evolution?.next) return null
-  const nextData = getCrawledData(pokemon.value.evolution.next)
-  return {
-    name: pokemon.value.evolution.next,
-    isCrawled: !!nextData,
-    data: nextData,
+  let nextList = pokemon.value?.evolution?.next
+  if (!nextList) return []
+  if (!Array.isArray(nextList)) {
+    nextList = [nextList]
   }
+  return nextList.filter(Boolean).map(name => {
+    const nextData = getCrawledData(name)
+    return {
+      name,
+      isCrawled: !!nextData,
+      data: nextData,
+    }
+  })
 })
 
 const tabs = [
@@ -302,61 +308,68 @@ const tabs = [
 
         <!-- Evolution -->
         <div v-if="activeTab === 'evolution'" class="evolution-section">
-          <div v-if="pokemon.evolution?.previous || pokemon.evolution?.next" class="evo-chain">
-            <!-- Previous -->
-            <div v-if="evolutionPrevious" class="evo-step">
-              <router-link
-                :to="{ name: 'pokemon-detail', params: { name: evolutionPrevious.name } }"
-                class="evo-card"
-              >
-                <div class="evo-img">
-                  <img
-                    v-if="evolutionPrevious.isCrawled && evolutionPrevious.data?.national_number"
-                    :src="getPokemonImageById(evolutionPrevious.data.national_number)"
-                    :alt="evolutionPrevious.name"
-                  />
-                  <div v-else class="evo-placeholder">?</div>
+          <div v-if="pokemon.evolution?.previous || evolutionNext.length > 0" class="evolution-flow">
+            <!-- Row 1: Previous -> Current -->
+            <div class="evo-row">
+              <div v-if="evolutionPrevious" class="evo-step">
+                <router-link
+                  :to="{ name: 'pokemon-detail', params: { name: evolutionPrevious.name } }"
+                  class="evo-card"
+                >
+                  <div class="evo-img">
+                    <img
+                      v-if="evolutionPrevious.isCrawled && evolutionPrevious.data?.national_number"
+                      :src="getPokemonImageById(evolutionPrevious.data.national_number)"
+                      :alt="evolutionPrevious.name"
+                    />
+                    <div v-else class="evo-placeholder">?</div>
+                  </div>
+                  <span class="evo-name">{{ evolutionPrevious.name }}</span>
+                </router-link>
+                <div class="evo-arrow">
+                  <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
                 </div>
-                <span class="evo-name">{{ evolutionPrevious.name }}</span>
-              </router-link>
-              <div class="evo-arrow">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
+              </div>
+
+              <!-- Current -->
+              <div class="evo-step">
+                <div class="evo-card evo-current" :style="{ borderColor: badgeColor + '40' }">
+                  <div class="evo-img">
+                    <img :src="imageUrl" :alt="pokemon.name" />
+                  </div>
+                  <span class="evo-name evo-name-current">{{ pokemon.name }}</span>
+                </div>
               </div>
             </div>
 
-            <!-- Current -->
-            <div class="evo-step">
-              <div class="evo-card evo-current" :style="{ borderColor: badgeColor + '40' }">
-                <div class="evo-img">
-                  <img :src="imageUrl" :alt="pokemon.name" />
-                </div>
-                <span class="evo-name evo-name-current">{{ pokemon.name }}</span>
-              </div>
-              <div v-if="evolutionNext" class="evo-arrow">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Row 2: Next Evolutions (vertical branching) -->
+            <div v-if="evolutionNext.length > 0" class="evo-next-section">
+              <div class="evo-down-arrow">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
               </div>
-            </div>
-
-            <!-- Next -->
-            <div v-if="evolutionNext" class="evo-step">
-              <router-link
-                :to="{ name: 'pokemon-detail', params: { name: evolutionNext.name } }"
-                class="evo-card"
-              >
-                <div class="evo-img">
-                  <img
-                    v-if="evolutionNext.isCrawled && evolutionNext.data?.national_number"
-                    :src="getPokemonImageById(evolutionNext.data.national_number)"
-                    :alt="evolutionNext.name"
-                  />
-                  <div v-else class="evo-placeholder">?</div>
-                </div>
-                <span class="evo-name">{{ evolutionNext.name }}</span>
-              </router-link>
+              <h4 class="evo-next-title" :style="{ color: badgeColor }">Evolves Into</h4>
+              <div class="evo-next-grid">
+                <router-link
+                  v-for="next in evolutionNext"
+                  :key="next.name"
+                  :to="{ name: 'pokemon-detail', params: { name: next.name } }"
+                  class="evo-card"
+                >
+                  <div class="evo-img">
+                    <img
+                      v-if="next.isCrawled && next.data?.national_number"
+                      :src="getPokemonImageById(next.data.national_number)"
+                      :alt="next.name"
+                    />
+                    <div v-else class="evo-placeholder">?</div>
+                  </div>
+                  <span class="evo-name">{{ next.name }}</span>
+                </router-link>
+              </div>
             </div>
           </div>
           <div v-else class="no-evo">
@@ -742,7 +755,14 @@ const tabs = [
   padding: 8px 0;
 }
 
-.evo-chain {
+.evolution-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.evo-row {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -818,6 +838,43 @@ const tabs = [
 .evo-arrow svg {
   width: 100%;
   height: 100%;
+}
+
+.evo-next-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.evo-down-arrow {
+  width: 20px;
+  height: 20px;
+  color: #CCC;
+  margin-bottom: 8px;
+  animation: bounceDown 1.5s infinite;
+  flex-shrink: 0;
+}
+
+@keyframes bounceDown {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3px); }
+}
+
+.evo-next-title {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 12px;
+}
+
+.evo-next-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
 }
 
 .no-evo {
