@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getPokemonByName, getEvolution } from '@/api/pokeApi'
+import { getPokemonByName, getEvolution, getMoveGroups } from '@/api/pokeApi'
 import { typeColors, typeBgColors, getPokemonImageById } from '@/data/pokemons'
 
 const route = useRoute()
@@ -15,6 +15,10 @@ const evolution = ref(null)
 const evolutionLoading = ref(false)
 const evolutionError = ref(false)
 const evolutionAttempt = ref(0)
+const moveGroups = ref([])
+const movesLoading = ref(false)
+const movesError = ref(false)
+const movesAttempt = ref(0)
 
 watch([() => route.params.name, attempt], async ([name], _, onCleanup) => {
   let current = true
@@ -50,6 +54,23 @@ watch([pokemon, activeTab, evolutionAttempt], async ([entry, tab], _, onCleanup)
     if (current) evolutionError.value = true
   } finally {
     if (current) evolutionLoading.value = false
+  }
+})
+
+watch([pokemon, activeTab, movesAttempt], async ([entry, tab], _, onCleanup) => {
+  if (!entry || tab !== 'moves') return
+
+  let current = true
+  onCleanup(() => { current = false })
+  movesLoading.value = true
+  movesError.value = false
+  try {
+    const groups = await getMoveGroups(entry.moves)
+    if (current) moveGroups.value = groups
+  } catch {
+    if (current) movesError.value = true
+  } finally {
+    if (current) movesLoading.value = false
   }
 })
 
@@ -214,10 +235,28 @@ const tabs = [
           </template>
         </div>
 
-        <div v-if="activeTab === 'moves'">
-          <ul v-if="pokemon.moves.length" class="resource-list">
-            <li v-for="move in pokemon.moves" :key="move">{{ move }}</li>
-          </ul>
+        <div v-if="activeTab === 'moves'" class="moves-section">
+          <p v-if="movesLoading" role="status">Loading move types...</p>
+          <div v-else-if="movesError">
+            <p role="alert">Could not load move types from PokéAPI.</p>
+            <button class="action-btn" @click="movesAttempt++">Retry</button>
+          </div>
+          <template v-else-if="moveGroups.length">
+            <section
+              v-for="group in moveGroups"
+              :key="group.type ?? 'unclassified'"
+              class="move-group"
+              :style="{
+                '--move-accent': typeColors[group.type] ?? '#A8A7A0',
+                '--move-tint': typeBgColors[group.type] ?? '#E5E7EB',
+              }"
+            >
+              <h3 class="move-type">{{ group.type ?? 'Unclassified' }}</h3>
+              <ul class="move-list">
+                <li v-for="move in group.moves" :key="move.name">{{ move.label }}</li>
+              </ul>
+            </section>
+          </template>
           <p v-else>No moves listed in PokéAPI.</p>
         </div>
 
@@ -773,6 +812,48 @@ const tabs = [
   flex-wrap: wrap;
   gap: 8px 16px;
   padding-left: 20px;
+}
+
+.moves-section {
+  display: grid;
+  gap: 12px;
+}
+
+.move-group {
+  padding: 12px;
+  border-inline-start: 3px solid var(--move-accent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--move-tint) 28%, white);
+}
+
+.move-type {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--move-tint);
+  color: #262626;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.move-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.move-list li {
+  padding: 4px 9px;
+  border: 1px solid var(--move-tint);
+  border-radius: 999px;
+  background: white;
+  color: #333;
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .about-section h3 {

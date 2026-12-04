@@ -77,6 +77,30 @@ export async function getTypeMembers(name) {
   return new Set(type.pokemon.map(({ pokemon }) => resourceId(pokemon)))
 }
 
+export async function getMoveGroups(moves) {
+  if (!moves.length) return []
+
+  const types = await listResources('type')
+  const typeDetails = await Promise.all(types.map(({ name }) => request(`type/${name}/`)))
+  const typeByMove = new Map()
+  for (const type of typeDetails) {
+    if (!type) throw new Error('Move type data unavailable')
+    for (const move of type.moves) typeByMove.set(move.name, formatName(type.name))
+  }
+
+  const groups = new Map()
+  for (const name of new Set(moves)) {
+    const type = typeByMove.get(name) ?? null
+    if (!groups.has(type)) groups.set(type, [])
+    groups.get(type).push({ name, label: formatName(name) })
+  }
+
+  return Array.from(groups, ([type, entries]) => ({
+    type,
+    moves: entries.sort((a, b) => a.label.localeCompare(b.label)),
+  })).sort((a, b) => a.type === null ? 1 : b.type === null ? -1 : a.type.localeCompare(b.type))
+}
+
 const stats = {
   hp: 'hp', attack: 'attack', defense: 'defense',
   'special-attack': 'sp_atk', 'special-defense': 'sp_def', speed: 'speed',
@@ -117,7 +141,7 @@ export async function getPokemonByName(name) {
     image: pokemon.sprites.other?.['official-artwork']?.front_default ?? pokemon.sprites.front_default,
     varieties: species.varieties.map(({ pokemon: variety }) => catalogEntry(variety)),
     varietyId: pokemon.id,
-    moves: pokemon.moves.map(({ move }) => formatName(move.name)).sort(),
+    moves: pokemon.moves.map(({ move }) => move.name),
     evolutionUrl: species.evolution_chain?.url,
     speciesName: species.name,
   }
