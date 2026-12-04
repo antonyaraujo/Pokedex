@@ -11,12 +11,12 @@ function goBack() {
 <template>
   <div class="about-view">
     <div class="header">
-      <button @click="goBack" class="back-btn" title="Back">
+      <button @click="goBack" class="back-btn" title="Voltar">
         <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
           <path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </button>
-      <h1 class="title">About the Project</h1>
+      <h1 class="title">Sobre o projeto</h1>
     </div>
 
     <div class="content-area">
@@ -25,12 +25,12 @@ function goBack() {
           <img src="/avatar.png" alt="Antony Araujo" />
         </div>
         <h2>Antony Araujo</h2>
-        <p class="role">Frontend & Backend Developer</p>
+        <p class="role">Desenvolvedor front-end e back-end</p>
         
         <div class="links">
           <a href="https://antonyaraujo.is-a.dev" target="_blank" class="link-btn portfolio">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-            Portfolio
+            Portfólio
           </a>
           <a href="https://linkedin.com/in/antonyoaraujo" target="_blank" class="link-btn linkedin">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle></svg>
@@ -40,31 +40,31 @@ function goBack() {
       </div>
 
       <div class="credits-section">
-        <h3>About Pokédex</h3>
+        <h3>Sobre a Pokédex</h3>
         <p class="credits-text">
-          Explore Pokémon species, base stats, abilities, moves, varieties and evolutions using PokéAPI.
+          Explore espécies de Pokémon, atributos, habilidades, movimentos, formas e evoluções com dados da PokéAPI.
         </p>
       </div>
 
       <div class="credits-section">
-        <h3>Repositories</h3>
+        <h3>Repositórios</h3>
         <div class="repo-list">
           <a href="https://github.com/antonyaraujo/Pokedex" target="_blank" class="repo-card">
             <div class="repo-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
             </div>
             <div>
-              <strong>Pokedex (Front-end)</strong>
-              <span>View front-end source code on GitHub</span>
+              <strong>Pokédex</strong>
+              <span>Ver o código-fonte no GitHub</span>
             </div>
           </a>
         </div>
       </div>
 
       <div class="credits-section">
-        <h3>Credits</h3>
+        <h3>Créditos</h3>
         <p class="credits-text">
-          Pokémon data and artwork are provided by <a href="https://pokeapi.co/" target="_blank">PokéAPI</a>.
+          Os dados e as imagens dos Pokémon vêm da <a href="https://pokeapi.co/" target="_blank">PokéAPI</a>.
         </p>
       </div>
     </div>
@@ -208,7 +208,7 @@ function goBack() {
   color: white;
 }
 
-/* Credits */
+/* Créditos */
 .credits-section {
   margin-bottom: 24px;
 }

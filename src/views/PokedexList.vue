@@ -5,6 +5,7 @@ import PokemonCard from '@/components/PokemonCard.vue'
 import { loadInitial, usePokedexState } from '@/composables/usePokedex'
 import { getGenerations, getGenerationSpecies, getTypeMembers, normalizePokemonName } from '@/api/pokeApi'
 import { typeColors } from '@/data/pokemons'
+import { typeLabels } from '@/data/ptBr'
 
 const router = useRouter()
 const state = usePokedexState()
@@ -79,7 +80,7 @@ function changePage(next) {
       <div class="title-row">
         <h1 class="title">Pokédex</h1>
         <div class="header-actions">
-          <button @click="router.push('/about')" class="info-btn" title="About the Project">
+          <button @click="router.push('/about')" class="info-btn" title="Sobre o projeto">
             <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
@@ -87,7 +88,7 @@ function changePage(next) {
         </div>
       </div>
       <p class="subtitle">
-        Search for a Pokémon by name or using its National Pokédex number.
+        Busque um Pokémon pelo nome ou pelo número na Pokédex Nacional.
       </p>
 
       <!-- Search bar -->
@@ -100,11 +101,12 @@ function changePage(next) {
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="Name or number"
+            placeholder="Nome ou número"
+            aria-label="Buscar por nome ou número"
             id="search-input"
           />
         </div>
-        <button @click="openFilters" class="filter-btn" id="filter-button" title="Filters">
+        <button @click="openFilters" class="filter-btn" id="filter-button" title="Filtros">
           <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path d="M4 6h16M7 12h10M10 18h4" stroke-linecap="round"/>
           </svg>
@@ -128,13 +130,13 @@ function changePage(next) {
           <circle cx="50" cy="50" r="5" fill="#FFFFFF" stroke="#BBBBBB" stroke-width="2" />
         </svg>
       </div>
-      <p>Loading Pokédex...</p>
+      <p>Carregando a Pokédex…</p>
     </div>
 
     <!-- Error state -->
     <div v-else-if="state.error || filterError" class="error-state">
-      <p class="error-text">{{ state.error || 'Could not apply filters from PokéAPI.' }}</p>
-      <button @click="state.error ? loadInitial() : filterAttempt++" class="retry-btn">Retry</button>
+      <p class="error-text">{{ state.error || 'Não foi possível aplicar os filtros com os dados da PokéAPI.' }}</p>
+      <button @click="state.error ? loadInitial() : filterAttempt++" class="retry-btn">Tentar novamente</button>
     </div>
 
     <!-- Pokemon grid -->
@@ -162,12 +164,12 @@ function changePage(next) {
             <circle cx="50" cy="50" r="6" fill="currentColor"/>
           </svg>
         </div>
-        <p>No Pokémon found</p>
+        <p>Nenhum Pokémon encontrado</p>
       </div>
-      <nav v-if="pageCount > 1" class="pagination" aria-label="Pokédex pages">
-        <button class="retry-btn" :disabled="page === 1" @click="changePage(page - 1)">Previous</button>
-        <span>Page {{ page }} / {{ pageCount }}</span>
-        <button class="retry-btn" :disabled="page === pageCount" @click="changePage(page + 1)">Next</button>
+      <nav v-if="pageCount > 1" class="pagination" aria-label="Páginas da Pokédex">
+        <button class="retry-btn" :disabled="page === 1" @click="changePage(page - 1)">Anterior</button>
+        <span>Página {{ page }} / {{ pageCount }}</span>
+        <button class="retry-btn" :disabled="page === pageCount" @click="changePage(page + 1)">Próxima</button>
       </nav>
     </div>
 
@@ -175,32 +177,32 @@ function changePage(next) {
     <div v-if="showFilterModal" class="modal-overlay" @click.self="showFilterModal = false">
       <div class="modal-content animate-pop">
         <div class="modal-header">
-          <h3 class="modal-title">Filters</h3>
-          <button @click="showFilterModal = false" class="close-btn">
+          <h3 class="modal-title">Filtros</h3>
+          <button @click="showFilterModal = false" class="close-btn" aria-label="Fechar filtros">
             <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
           </button>
         </div>
 
         <div class="filter-group">
-          <label for="filter-type">Type</label>
+          <label for="filter-type">Tipo</label>
           <select id="filter-type" v-model="filterType" class="filter-select">
-            <option value="all">All Types</option>
-            <option v-for="(_, type) in typeColors" :key="type" :value="type.toLowerCase()">{{ type }}</option>
+            <option value="all">Todos os tipos</option>
+            <option v-for="(_, type) in typeColors" :key="type" :value="type.toLowerCase()">{{ typeLabels[type] }}</option>
           </select>
         </div>
 
         <div class="filter-group">
-          <label for="filter-generation">Generation</label>
+          <label for="filter-generation">Geração</label>
           <select id="filter-generation" v-model="filterGeneration" class="filter-select">
-            <option value="all">All Generations</option>
+            <option value="all">Todas as gerações</option>
             <option v-for="generation in generations" :key="generation.name" :value="generation.name">
-              Generation {{ generation.name.replace('generation-', '').toUpperCase() }}
+              Geração {{ generation.name.replace('generation-', '').toUpperCase() }}
             </option>
           </select>
-          <button v-if="generationsError" class="retry-btn" @click="openFilters">Retry loading generations</button>
+          <button v-if="generationsError" class="retry-btn" @click="openFilters">Tentar carregar gerações novamente</button>
         </div>
 
-        <button @click="showFilterModal = false" class="apply-btn">Apply Filters</button>
+        <button @click="showFilterModal = false" class="apply-btn">Aplicar filtros</button>
       </div>
     </div>
 

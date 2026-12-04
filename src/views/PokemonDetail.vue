@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getPokemonByName, getEvolution, getMoveGroups } from '@/api/pokeApi'
 import { typeColors, typeBgColors, getPokemonImageById } from '@/data/pokemons'
+import { typeLabels } from '@/data/ptBr'
 
 const route = useRoute()
 const router = useRouter()
@@ -84,12 +85,12 @@ const evolutionNext = computed(() => evolution.value?.next ?? [])
 const maxStat = 255
 
 const statLabels = {
-  hp: 'HP',
-  attack: 'Attack',
-  defense: 'Defense',
-  sp_atk: 'Sp. Atk',
-  sp_def: 'Sp. Def',
-  speed: 'Speed',
+  hp: 'PS',
+  attack: 'Ataque',
+  defense: 'Defesa',
+  sp_atk: 'Atq. Esp.',
+  sp_def: 'Def. Esp.',
+  speed: 'Velocidade',
 }
 
 function statBarColor(value) {
@@ -101,10 +102,10 @@ function goBack() {
 }
 
 const tabs = [
-  { id: 'about', label: 'About' },
-  { id: 'stats', label: 'Base Stats' },
-  { id: 'evolution', label: 'Evolution' },
-  { id: 'moves', label: 'Moves' },
+  { id: 'about', label: 'Sobre' },
+  { id: 'stats', label: 'Atributos' },
+  { id: 'evolution', label: 'Evolução' },
+  { id: 'moves', label: 'Movimentos' },
 ]
 </script>
 
@@ -122,15 +123,15 @@ const tabs = [
           <circle cx="50" cy="50" r="5" fill="#FFFFFF" stroke="#BBBBBB" stroke-width="2" />
         </svg>
       </div>
-      <p class="state-text">Loading Pokémon...</p>
+      <p class="state-text">Carregando Pokémon…</p>
     </div>
 
   <!-- Error state -->
   <div v-else-if="error" class="state-screen">
-    <p class="error-text">Could not load this Pokémon from PokéAPI.</p>
+    <p class="error-text">Não foi possível carregar este Pokémon pela PokéAPI.</p>
     <div class="state-btns">
-      <button @click="attempt++" class="action-btn">Retry</button>
-      <button @click="goBack" class="back-link">Back to Pokédex</button>
+      <button @click="attempt++" class="action-btn">Tentar novamente</button>
+      <button @click="goBack" class="back-link">Voltar à Pokédex</button>
     </div>
   </div>
 
@@ -148,7 +149,7 @@ const tabs = [
       </div>
 
       <div class="hero-top">
-        <button @click="goBack" class="back-btn" id="back-button">
+        <button @click="goBack" class="back-btn" id="back-button" aria-label="Voltar à Pokédex">
           <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
             <path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
@@ -167,7 +168,7 @@ const tabs = [
           class="type-badge"
           :style="{ backgroundColor: (typeColors[type] ?? badgeColor) + 'AA' }"
         >
-          {{ type }}
+          {{ typeLabels[type] ?? type }}
         </span>
       </div>
 
@@ -194,28 +195,28 @@ const tabs = [
       <div class="tab-content">
         <!-- About -->
         <div v-if="activeTab === 'about'" class="about-section">
-          <p v-if="pokemon.description">{{ pokemon.description }}</p>
+          <p v-if="pokemon.description" :lang="pokemon.descriptionLang">{{ pokemon.description }}</p>
           <div class="info-row">
-            <span class="info-label">Species</span>
-            <span class="info-value">{{ pokemon.category }}</span>
+            <span class="info-label">Categoria</span>
+            <span class="info-value" :lang="pokemon.categoryLang">{{ pokemon.category }}</span>
           </div>
           <div class="info-row">
-            <span class="info-label">National №</span>
+            <span class="info-label">Nº nacional</span>
             <span class="info-value">{{ pokemon.national_number }}</span>
           </div>
           <div class="info-row">
-            <span class="info-label">Generation</span>
+            <span class="info-label">Geração</span>
             <span class="info-value">{{ pokemon.generation }}</span>
           </div>
           <div class="info-row">
-            <span class="info-label">Height</span>
-            <span class="info-value">{{ pokemon.height }} m</span>
+            <span class="info-label">Altura</span>
+            <span class="info-value">{{ pokemon.height.toLocaleString('pt-BR') }} m</span>
           </div>
           <div class="info-row">
-            <span class="info-label">Weight</span>
-            <span class="info-value">{{ pokemon.weight }} kg</span>
+            <span class="info-label">Peso</span>
+            <span class="info-value">{{ pokemon.weight.toLocaleString('pt-BR') }} kg</span>
           </div>
-          <h3 v-if="pokemon.abilities.length">Abilities</h3>
+          <h3 v-if="pokemon.abilities.length">Habilidades</h3>
           <div v-for="(ability, i) in pokemon.abilities" :key="i" class="info-row">
             <span class="info-label">{{ ability.name }}</span>
             <span class="info-value info-tag" v-if="ability.category || ability.type">
@@ -223,7 +224,7 @@ const tabs = [
             </span>
           </div>
           <template v-if="pokemon.varieties.length > 1">
-            <h3>Varieties</h3>
+            <h3>Formas</h3>
             <ul class="resource-list">
               <li v-for="variety in pokemon.varieties" :key="variety.id">
                 <span v-if="variety.id === pokemon.varietyId">{{ variety.label }}</span>
@@ -236,10 +237,10 @@ const tabs = [
         </div>
 
         <div v-if="activeTab === 'moves'" class="moves-section">
-          <p v-if="movesLoading" role="status">Loading move types...</p>
+          <p v-if="movesLoading" role="status">Carregando os tipos dos movimentos…</p>
           <div v-else-if="movesError">
-            <p role="alert">Could not load move types from PokéAPI.</p>
-            <button class="action-btn" @click="movesAttempt++">Retry</button>
+            <p role="alert">Não foi possível carregar os tipos dos movimentos pela PokéAPI.</p>
+            <button class="action-btn" @click="movesAttempt++">Tentar novamente</button>
           </div>
           <template v-else-if="moveGroups.length">
             <section
@@ -251,13 +252,13 @@ const tabs = [
                 '--move-tint': typeBgColors[group.type] ?? '#E5E7EB',
               }"
             >
-              <h3 class="move-type">{{ group.type ?? 'Unclassified' }}</h3>
+              <h3 class="move-type">{{ group.label }}</h3>
               <ul class="move-list">
-                <li v-for="move in group.moves" :key="move.name">{{ move.label }}</li>
+                <li v-for="move in group.moves" :key="move.name" :lang="move.lang">{{ move.label }}</li>
               </ul>
             </section>
           </template>
-          <p v-else>No moves listed in PokéAPI.</p>
+          <p v-else>Nenhum movimento listado na PokéAPI.</p>
         </div>
 
         <!-- Stats -->
@@ -293,10 +294,10 @@ const tabs = [
 
         <!-- Evolution -->
         <div v-if="activeTab === 'evolution'" class="evolution-section">
-          <p v-if="evolutionLoading" role="status">Loading evolution data...</p>
+          <p v-if="evolutionLoading" role="status">Carregando evoluções…</p>
           <div v-else-if="evolutionError">
-            <p>Could not load evolution data from PokéAPI.</p>
-            <button class="action-btn" @click="evolutionAttempt++">Retry</button>
+            <p>Não foi possível carregar as evoluções pela PokéAPI.</p>
+            <button class="action-btn" @click="evolutionAttempt++">Tentar novamente</button>
           </div>
           <div v-else-if="evolutionPrevious || evolutionNext.length" class="evolution-flow">
             <!-- Row 1: Previous -> Current -->
@@ -339,7 +340,7 @@ const tabs = [
                   <path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
               </div>
-              <h4 class="evo-next-title" :style="{ color: badgeColor }">Evolves Into</h4>
+              <h4 class="evo-next-title" :style="{ color: badgeColor }">Evolui para</h4>
               <div class="evo-next-grid">
                 <router-link
                   v-for="next in evolutionNext"
@@ -359,7 +360,7 @@ const tabs = [
             </div>
           </div>
           <div v-else class="no-evo">
-            <p>No evolution listed in PokéAPI.</p>
+            <p>Nenhuma evolução listada na PokéAPI.</p>
           </div>
         </div>
       </div>
@@ -368,8 +369,8 @@ const tabs = [
 
   <!-- Fallback -->
   <div v-else class="state-screen">
-    <p class="state-text">Pokémon not found</p>
-    <button @click="goBack" class="action-btn">Back to Pokédex</button>
+    <p class="state-text">Pokémon não encontrado</p>
+    <button @click="goBack" class="action-btn">Voltar à Pokédex</button>
   </div>
   </div>
 </template>

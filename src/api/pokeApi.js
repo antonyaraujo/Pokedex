@@ -1,5 +1,35 @@
+import { moveGlossary, typeLabels } from '../data/ptBr.js'
+
 const baseUrl = 'https://pokeapi.co/api/v2/'
 const requests = new Map()
+let moveTranslations
+
+function translation(entries, language = 'pt-br') {
+  return entries?.find(entry => entry.language.name === language)
+}
+
+function getMoveTranslations() {
+  if (!moveTranslations) {
+    moveTranslations = fetch('https://graphql.pokeapi.co/v1beta2', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: '{ movename(where: { language_id: { _eq: 13 } }) { move_id name } }',
+      }),
+      signal: AbortSignal.timeout(3000),
+    })
+      .then(async response => {
+        if (!response.ok) throw new Error('Traduções indisponíveis')
+        const result = await response.json()
+        return new Map(result.data.movename.map(({ move_id, name }) => [move_id, name]))
+      })
+      .catch(() => {
+        moveTranslations = undefined
+        return new Map()
+      })
+  }
+  return moveTranslations
+}
 
 function request(path) {
   const url = new URL(path, baseUrl).href
@@ -80,25 +110,33 @@ export async function getTypeMembers(name) {
 export async function getMoveGroups(moves) {
   if (!moves.length) return []
 
-  const types = await listResources('type')
-  const typeDetails = await Promise.all(types.map(({ name }) => request(`type/${name}/`)))
-  const typeByMove = new Map()
+  const [typeDetails, translatedMoves] = await Promise.all([
+    listResources('type').then(types => Promise.all(types.map(({ name }) => request(`type/${name}/`)))),
+    getMoveTranslations(),
+  ])
+  const movesByName = new Map()
+  const labelsByType = new Map()
   for (const type of typeDetails) {
     if (!type) throw new Error('Move type data unavailable')
-    for (const move of type.moves) typeByMove.set(move.name, formatName(type.name))
+    const key = formatName(type.name)
+    labelsByType.set(key, translation(type.names)?.name ?? typeLabels[key] ?? key)
+    for (const move of type.moves) movesByName.set(move.name, { type: key, id: resourceId(move) })
   }
 
   const groups = new Map()
   for (const name of new Set(moves)) {
-    const type = typeByMove.get(name) ?? null
+    const entry = movesByName.get(name)
+    const type = entry?.type ?? null
+    const localized = translatedMoves.get(entry?.id) ?? (Object.hasOwn(moveGlossary, name) ? moveGlossary[name] : null)
     if (!groups.has(type)) groups.set(type, [])
-    groups.get(type).push({ name, label: formatName(name) })
+    groups.get(type).push({ name, label: localized ?? formatName(name), lang: localized ? 'pt-BR' : 'en' })
   }
 
   return Array.from(groups, ([type, entries]) => ({
     type,
-    moves: entries.sort((a, b) => a.label.localeCompare(b.label)),
-  })).sort((a, b) => a.type === null ? 1 : b.type === null ? -1 : a.type.localeCompare(b.type))
+    label: labelsByType.get(type) ?? 'Sem classificação',
+    moves: entries.sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')),
+  })).sort((a, b) => a.type === null ? 1 : b.type === null ? -1 : a.label.localeCompare(b.label, 'pt-BR'))
 }
 
 const stats = {
@@ -123,19 +161,22 @@ export async function getPokemonByName(name) {
     if (!pokemon) throw new Error('Pokémon data unavailable')
   }
 
+  const description = translation(species.flavor_text_entries) ?? translation(species.flavor_text_entries, 'en')
+  const category = translation(species.genera) ?? translation(species.genera, 'en')
   return {
-    name: pokemon.is_default ? formatName(species.name) : formatName(pokemon.name),
+    name: pokemon.is_default ? translation(species.names)?.name ?? formatName(species.name) : formatName(pokemon.name),
     national_number: species.id,
-    category: species.genera.find(entry => entry.language.name === 'en')?.genus,
-    description: species.flavor_text_entries.find(entry => entry.language.name === 'en')
-      ?.flavor_text.replace(/\s+/g, ' '),
+    category: category?.genus,
+    categoryLang: category?.language.name,
+    description: description?.flavor_text.replace(/\s+/g, ' '),
+    descriptionLang: description?.language.name,
     generation: species.generation.name.replace('generation-', '').toUpperCase(),
     height: pokemon.height / 10,
     weight: pokemon.weight / 10,
     types: pokemon.types.map(({ type }) => formatName(type.name)),
     abilities: pokemon.abilities.map(({ ability, is_hidden }) => ({
       name: formatName(ability.name),
-      category: is_hidden ? 'Hidden' : null,
+      category: is_hidden ? 'Oculta' : null,
     })),
     stats: Object.fromEntries(pokemon.stats.map(({ stat, base_stat }) => [stats[stat.name] ?? stat.name, base_stat])),
     image: pokemon.sprites.other?.['official-artwork']?.front_default ?? pokemon.sprites.front_default,

@@ -21,7 +21,7 @@ export function loadInitial() {
         state.loaded = true
       })
       .catch(() => {
-        state.error = 'Could not load the catalog from PokéAPI.'
+        state.error = 'Não foi possível carregar o catálogo da PokéAPI.'
       })
       .finally(() => {
         state.loading = false

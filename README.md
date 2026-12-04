@@ -10,7 +10,7 @@ Uma aplicação web de Pokédex interativa, responsiva e focada em dispositivos 
 - **Catálogo Nacional** — busca local por nome ou número, páginas de 48 espécies e imagens carregadas à medida que entram na tela.
 - **Animação de Pokebola Giratória**: Um carregador (loader) SVG customizado e animado em formato de Pokebola colorida que gira continuamente durante as chamadas da API, substituindo os spinners de carregamento tradicionais.
 - **Filtros** — combine tipo e geração para refinar todo o catálogo.
-- **Detalhes** — consulte descrição, estatísticas, habilidades, altura, peso, movimentos e formas alternativas. A aba de evolução carrega os dados quando aberta.
+- **Detalhes** — consulte descrição, estatísticas, habilidades, altura, peso, movimentos e formas alternativas. A aba de evolução carrega os dados quando aberta. A interface usa português do Brasil. Os nomes dos movimentos priorizam traduções da PokéAPI, depois o glossário local e, por fim, o nome original.
 - **Sobre o Projeto & Referências**: Tela de créditos contendo informações sobre o desenvolvedor, links de portfólio, LinkedIn, repositórios de código e créditos de dados.
 
 ---
@@ -81,7 +81,7 @@ Pokedex/
 │   ├── router/
 │   │   └── index.js        # Configuração de rotas do Vue Router
 │   ├── views/
-│   │   ├── AboutView.vue   # Tela "Sobre o Projeto" em inglês com links e bio do desenvolvedor
+│   │   ├── AboutView.vue   # Tela Sobre o projeto com links e perfil do desenvolvedor
 │   │   ├── PokedexList.vue # Catálogo paginado com busca e filtros
 │   │   └── PokemonDetail.vue# Detalhes, estatísticas, evoluções e movimentos
 │   ├── App.vue             # Componente raiz com as transições de página
