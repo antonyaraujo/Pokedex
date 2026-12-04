@@ -851,7 +851,7 @@ const tabs = [
   padding: 4px 9px;
   border: 1px solid var(--move-tint);
   border-radius: 999px;
-  background: white;
+  background: color-mix(in srgb, var(--move-tint) 45%, white);
   color: #333;
   font-size: 12px;
   overflow-wrap: anywhere;
