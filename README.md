@@ -1,17 +1,16 @@
 # Pokédex GO 🌐
 
-Uma aplicação web de Pokédex interativa, responsiva e focada em dispositivos móveis (mobile-first), estilizada com a estética premium do jogo Pokémon GO. Esta aplicação se conecta a um backend crawler em Python para descobrir e exibir informações detalhadas, estatísticas e cadeias evolutivas dos Pokémon em tempo real.
+Uma aplicação web de Pokédex interativa, responsiva e focada em dispositivos móveis (mobile-first), estilizada com a estética premium do jogo Pokémon GO. O frontend consulta diretamente a PokéAPI para exibir o catálogo, as estatísticas e as evoluções.
 
 ---
 
 ## 🚀 Principais Funcionalidades
 
 - **Design Focado em Dispositivos Móveis (Mobile-First)**: Layout responsivo no formato de "card/celular" que se adapta de maneira elegante tanto em monitores de desktop quanto em celulares, mantendo bordas arredondadas, sombras customizadas e transições suaves.
-- **Web Crawling Sob Demanda**: Pokémon que ainda não foram capturados no banco de dados aparecem como silhuetas. Clicar neles aciona o crawler em Python no backend para extrair as informações diretamente da **Bulbapedia** em tempo real.
-- **Modal de Adição (Crawler Manual)**: Adicione qualquer Pokémon ao banco de dados clicando no botão `+` no cabeçalho e digitando seu nome. O aplicativo executa o crawler automaticamente e redireciona você direto para a tela de estatísticas do novo Pokémon.
+- **Catálogo Nacional** — busca local por nome ou número, páginas de 48 espécies e imagens carregadas à medida que entram na tela.
 - **Animação de Pokebola Giratória**: Um carregador (loader) SVG customizado e animado em formato de Pokebola colorida que gira continuamente durante as chamadas da API, substituindo os spinners de carregamento tradicionais.
-- **Filtros Avançados**: Busque e categorize os Pokémon através de um modal centralizado. Filtre por status (*Descobertos*, *Desconhecidos* ou *Todos*), tipos elementares (Água, Fogo, Planta, etc.) e categorias (ex: Pokémon Semente).
-- **Informações Evolutivas e Estatísticas**: Gráficos de barras de estatísticas base animadas, habilidades e cadeias evolutivas completas com links de navegação entre os Pokémon.
+- **Filtros** — combine tipo e geração para refinar todo o catálogo.
+- **Detalhes** — consulte descrição, estatísticas, habilidades, altura, peso, movimentos e formas alternativas. A aba de evolução carrega os dados quando aberta.
 - **Sobre o Projeto & Referências**: Tela de créditos contendo informações sobre o desenvolvedor, links de portfólio, LinkedIn, repositórios de código e créditos de dados.
 
 ---
@@ -22,7 +21,7 @@ Uma aplicação web de Pokédex interativa, responsiva e focada em dispositivos 
 - **Ferramenta de Build**: [Vite](https://vite.dev/)
 - **Roteamento**: [Vue Router 5](https://router.vuejs.org/)
 - **Estilização**: CSS Vanilla para controle preciso de micro-animações, layout e responsividade, integrado com configurações do TailwindCSS.
-- **Integração de API**: Proxy reverso configurado no servidor de desenvolvimento do Vite para comunicação transparente com a API do [Crawler da Pokédex em Python](https://github.com/antonyaraujo/pokedex-crawler).
+- **Dados** — consultas diretas à [PokéAPI v2](https://pokeapi.co/v2), com cache em memória e reutilização de requisições simultâneas ao mesmo recurso.
 
 ---
 
@@ -47,7 +46,7 @@ npm install
 
 ### 2. Executar o Servidor de Desenvolvimento
 
-Inicia o servidor de desenvolvimento local do Vite. As requisições de API para `/api` serão automaticamente redirecionadas para o backend de crawler hospedado no Render.
+Inicia o servidor local do Vite. O navegador acessa a PokéAPI diretamente.
 
 ```bash
 npm run dev
@@ -72,24 +71,24 @@ Pokedex/
 ├── public/                 # Arquivos públicos estáticos (favicon, avatar do desenvolvedor)
 ├── src/
 │   ├── api/
-│   │   └── pokeApi.js      # Wrapper de requisições de fetch para a API do crawler
+│   │   └── pokeApi.js      # Consultas e adaptação dos dados da PokéAPI
 │   ├── components/
-│   │   └── PokemonCard.vue # Componente do card da grid com silhueta e links
+│   │   └── PokemonCard.vue # Card com imagem e link para os detalhes
 │   ├── composables/
-│   │   └── usePokedex.js   # Estado reativo centralizado dos nomes e pokémons descobertos
+│   │   └── usePokedex.js   # Estado reativo do catálogo de espécies
 │   ├── data/
 │   │   └── pokemons.js     # URLs das imagens oficiais e cores dos badges de tipo
 │   ├── router/
 │   │   └── index.js        # Configuração de rotas do Vue Router
 │   ├── views/
 │   │   ├── AboutView.vue   # Tela "Sobre o Projeto" em inglês com links e bio do desenvolvedor
-│   │   ├── PokedexList.vue # Painel principal de busca, grid, filtros e adição manual
-│   │   └── PokemonDetail.vue# Detalhes do Pokémon, stats, evolução e botão de exclusão
+│   │   ├── PokedexList.vue # Catálogo paginado com busca e filtros
+│   │   └── PokemonDetail.vue# Detalhes, estatísticas, evoluções e movimentos
 │   ├── App.vue             # Componente raiz com as transições de página
 │   ├── main.css            # Estilos globais, temas de scroll e a Pokebola animada
 │   └── main.js             # Ponto de entrada de inicialização do Vue
 ├── index.html              # Shell HTML com configurações de viewport e favicon
-└── vite.config.js          # Configuração do Vite com as regras de proxy reverso
+└── vite.config.js          # Configuração do Vite
 ```
 
 ---
@@ -104,6 +103,5 @@ Desenvolvido com ❤️ por **Antony Araujo**:
 
 ## 📄 Licença & Créditos
 
-- **Código do Crawler (Backend)**: [pokedex-crawler](https://github.com/antonyaraujo/pokedex-crawler)
 - **Código do Frontend**: [Pokedex](https://github.com/antonyaraujo/Pokedex)
-- **Fontes de Dados**: As informações e estruturas evolutivas dos Pokémon são extraídas diretamente da [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Main_Page).
+- **Dados e imagens** — [PokéAPI](https://pokeapi.co/).

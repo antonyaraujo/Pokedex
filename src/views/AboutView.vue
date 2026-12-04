@@ -42,22 +42,13 @@ function goBack() {
       <div class="credits-section">
         <h3>About Pokédex</h3>
         <p class="credits-text">
-          This interface is part of a project for the visualization and manipulation of a crawler (whose repository is available below) made in Python that extracts all data and images shown here of the Pokémon from Bulbapedia.
+          Explore Pokémon species, base stats, abilities, moves, varieties and evolutions using PokéAPI.
         </p>
       </div>
 
       <div class="credits-section">
         <h3>Repositories</h3>
         <div class="repo-list">
-          <a href="https://github.com/antonyaraujo/pokedex-crawler" target="_blank" class="repo-card">
-            <div class="repo-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
-            </div>
-            <div>
-              <strong>pokedex-crawler</strong>
-              <span>View crawler source code on GitHub</span>
-            </div>
-          </a>
           <a href="https://github.com/antonyaraujo/Pokedex" target="_blank" class="repo-card">
             <div class="repo-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
@@ -73,9 +64,7 @@ function goBack() {
       <div class="credits-section">
         <h3>Credits</h3>
         <p class="credits-text">
-          The detailed data and evolution information of the Pokémon in this project are scraped and extracted directly from 
-          <a href="https://bulbapedia.bulbagarden.net/wiki/Main_Page" target="_blank">Bulbapedia</a>, 
-          the community-driven Pokémon encyclopedia.
+          Pokémon data and artwork are provided by <a href="https://pokeapi.co/" target="_blank">PokéAPI</a>.
         </p>
       </div>
     </div>

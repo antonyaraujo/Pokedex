@@ -1,109 +1,75 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import PokemonCard from '@/components/PokemonCard.vue'
-import { loadInitial, getAllEntries, usePokedexState, crawlPokemon } from '@/composables/usePokedex'
+import { loadInitial, usePokedexState } from '@/composables/usePokedex'
+import { getGenerations, getGenerationSpecies, getTypeMembers, normalizePokemonName } from '@/api/pokeApi'
+import { typeColors } from '@/data/pokemons'
 
-const state = usePokedexState()
 const router = useRouter()
-
+const state = usePokedexState()
 const searchQuery = ref('')
 const showFilterModal = ref(false)
-
-const filterStatus = ref('all') // 'all', 'crawled', 'uncrawled'
-const filterCategory = ref('all')
 const filterType = ref('all')
+const filterGeneration = ref('all')
+const generations = ref([])
+const generationsError = ref(false)
+const members = ref([])
+const filtering = ref(false)
+const filterError = ref(false)
+const filterAttempt = ref(0)
+const page = ref(1)
+const pageSize = 48
 
-const showAddModal = ref(false)
-const newPokemonName = ref('')
-const isAdding = ref(false)
-const addError = ref('')
+onMounted(loadInitial)
 
-async function handleAddPokemon() {
-  const name = newPokemonName.value.trim()
-  if (!name) return
-
-  isAdding.value = true
-  addError.value = ''
-
+async function openFilters() {
+  showFilterModal.value = true
+  generationsError.value = false
   try {
-    const result = await crawlPokemon(name)
-    if (result) {
-      showAddModal.value = false
-      newPokemonName.value = ''
-      router.push({ name: 'pokemon-detail', params: { name: result.name } })
-    } else {
-      addError.value = `Could not find or crawl "${name}".`
-    }
-  } catch (err) {
-    console.error('Crawl failed:', err)
-    addError.value = err.message || 'Failed to fetch Pokémon'
-  } finally {
-    isAdding.value = false
+    generations.value = await getGenerations()
+  } catch {
+    generationsError.value = true
   }
 }
 
-onMounted(() => {
-  loadInitial(true)
+watch([filterType, filterGeneration, filterAttempt], async ([type, generation], _, onCleanup) => {
+  let current = true
+  onCleanup(() => { current = false })
+  filtering.value = true
+  filterError.value = false
+  try {
+    const selected = await Promise.all([
+      type === 'all' ? null : getTypeMembers(type),
+      generation === 'all' ? null : getGenerationSpecies(generation),
+    ])
+    if (current) members.value = selected.filter(Boolean)
+  } catch {
+    if (current) filterError.value = true
+  } finally {
+    if (current) filtering.value = false
+  }
 })
 
-const entries = computed(() => {
-  return getAllEntries()
-})
-
-const availableCategories = computed(() => {
-  const cats = new Set()
-  entries.value.forEach(e => {
-    if (e.isCrawled && e.data?.category) cats.add(e.data.category)
-  })
-  return Array.from(cats).sort()
-})
-
-const availableTypes = computed(() => {
-  const types = new Set()
-  entries.value.forEach(e => {
-    if (e.isCrawled && e.data?.types) {
-      e.data.types.forEach(t => types.add(t))
-    }
-  })
-  return Array.from(types).sort()
-})
+watch([searchQuery, filterType, filterGeneration], () => { page.value = 1 })
 
 const filteredEntries = computed(() => {
-  let result = entries.value
-
-  // Status Filter
-  if (filterStatus.value === 'crawled') {
-    result = result.filter(e => e.isCrawled)
-  } else if (filterStatus.value === 'uncrawled') {
-    result = result.filter(e => !e.isCrawled)
-  }
-
-  // Category Filter
-  if (filterCategory.value !== 'all') {
-    result = result.filter(e => e.isCrawled && e.data?.category === filterCategory.value)
-  }
-
-  // Type Filter
-  if (filterType.value !== 'all') {
-    result = result.filter(e => e.isCrawled && e.data?.types?.includes(filterType.value))
-  }
-
-  // Text Search
-  if (searchQuery.value.trim()) {
-    const q = searchQuery.value.toLowerCase().trim()
-    result = result.filter(e => {
-      const matchName = e.name.toLowerCase().includes(q)
-      const matchNumber = e.data?.national_number && String(e.data.national_number).includes(q)
-      return matchName || matchNumber
-    })
-  }
-
-  return result
+  const query = normalizePokemonName(searchQuery.value)
+  const number = /^#?\d+$/.test(query) ? Number(query.replace(/^#/, '')) : null
+  return state.entries.filter(entry => {
+    if (!members.value.every(ids => ids.has(entry.id))) return false
+    if (number !== null) return entry.id === number
+    return entry.name.includes(query) || normalizePokemonName(entry.label).includes(query)
+  })
 })
 
-const crawledCount = computed(() => entries.value.filter(e => e.isCrawled).length)
-const totalCount = computed(() => entries.value.length)
+const pageCount = computed(() => Math.ceil(filteredEntries.value.length / pageSize))
+const visibleEntries = computed(() => filteredEntries.value.slice((page.value - 1) * pageSize, page.value * pageSize))
+
+function changePage(next) {
+  page.value = next
+  document.getElementById('search-input')?.scrollIntoView({ block: 'start' })
+}
 </script>
 
 <template>
@@ -113,11 +79,6 @@ const totalCount = computed(() => entries.value.length)
       <div class="title-row">
         <h1 class="title">Pokédex</h1>
         <div class="header-actions">
-          <button @click="showAddModal = true" class="add-btn" title="Add Pokémon">
-            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-              <path d="M12 4v16m8-8H4" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </button>
           <button @click="router.push('/about')" class="info-btn" title="About the Project">
             <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round"/>
@@ -143,24 +104,20 @@ const totalCount = computed(() => entries.value.length)
             id="search-input"
           />
         </div>
-        <button @click="showFilterModal = true" class="filter-btn" id="filter-button" title="Filters">
+        <button @click="openFilters" class="filter-btn" id="filter-button" title="Filters">
           <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path d="M4 6h16M7 12h10M10 18h4" stroke-linecap="round"/>
           </svg>
         </button>
       </div>
 
-      <!-- Counter badge -->
-      <div v-if="state.initialLoaded" class="counter">
-        <span class="counter-crawled">{{ crawledCount }}</span>
-        <span class="counter-sep">/</span>
-        <span class="counter-total">{{ totalCount }}</span>
-        <span class="counter-label">discovered</span>
+      <div v-if="state.loaded && !filtering && !filterError" class="counter" aria-live="polite">
+        {{ filteredEntries.length }} Pokémon
       </div>
     </div>
 
     <!-- Loading state -->
-    <div v-if="state.initialLoading" class="loading-state">
+    <div v-if="state.loading || filtering" class="loading-state">
       <div class="pokeball-spinner">
         <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path d="M 5,50 A 45,45 0 0,1 95,50 Z" fill="#FF4B4B" />
@@ -175,9 +132,9 @@ const totalCount = computed(() => entries.value.length)
     </div>
 
     <!-- Error state -->
-    <div v-else-if="state.error" class="error-state">
-      <p class="error-text">{{ state.error }}</p>
-      <button @click="loadInitial()" class="retry-btn">Retry</button>
+    <div v-else-if="state.error || filterError" class="error-state">
+      <p class="error-text">{{ state.error || 'Could not apply filters from PokéAPI.' }}</p>
+      <button @click="state.error ? loadInitial() : filterAttempt++" class="retry-btn">Retry</button>
     </div>
 
     <!-- Pokemon grid -->
@@ -187,11 +144,10 @@ const totalCount = computed(() => entries.value.length)
         class="pokemon-grid"
       >
         <PokemonCard
-          v-for="entry in filteredEntries"
+          v-for="entry in visibleEntries"
           :key="entry.name"
-          :name="entry.name"
-          :is-crawled="entry.isCrawled"
-          :data="entry.data"
+          :entry="entry"
+          :type="filterType"
           class="animate-card"
         />
       </div>
@@ -208,8 +164,13 @@ const totalCount = computed(() => entries.value.length)
         </div>
         <p>No Pokémon found</p>
       </div>
-      </div>
-    
+      <nav v-if="pageCount > 1" class="pagination" aria-label="Pokédex pages">
+        <button class="retry-btn" :disabled="page === 1" @click="changePage(page - 1)">Previous</button>
+        <span>Page {{ page }} / {{ pageCount }}</span>
+        <button class="retry-btn" :disabled="page === pageCount" @click="changePage(page + 1)">Next</button>
+      </nav>
+    </div>
+
     <!-- Filter Modal -->
     <div v-if="showFilterModal" class="modal-overlay" @click.self="showFilterModal = false">
       <div class="modal-content animate-pop">
@@ -221,84 +182,28 @@ const totalCount = computed(() => entries.value.length)
         </div>
 
         <div class="filter-group">
-          <label>Status</label>
-          <div class="status-options">
-            <button :class="{ active: filterStatus === 'all' }" @click="filterStatus = 'all'">All</button>
-            <button :class="{ active: filterStatus === 'crawled' }" @click="filterStatus = 'crawled'">Discovered</button>
-            <button :class="{ active: filterStatus === 'uncrawled' }" @click="filterStatus = 'uncrawled'">Unknown</button>
-          </div>
-        </div>
-
-        <div class="filter-group">
-          <label>Type (Discovered Only)</label>
-          <select v-model="filterType" class="filter-select">
+          <label for="filter-type">Type</label>
+          <select id="filter-type" v-model="filterType" class="filter-select">
             <option value="all">All Types</option>
-            <option v-for="type in availableTypes" :key="type" :value="type">{{ type }}</option>
+            <option v-for="(_, type) in typeColors" :key="type" :value="type.toLowerCase()">{{ type }}</option>
           </select>
         </div>
 
         <div class="filter-group">
-          <label>Category (Discovered Only)</label>
-          <select v-model="filterCategory" class="filter-select">
-            <option value="all">All Categories</option>
-            <option v-for="cat in availableCategories" :key="cat" :value="cat">{{ cat }}</option>
+          <label for="filter-generation">Generation</label>
+          <select id="filter-generation" v-model="filterGeneration" class="filter-select">
+            <option value="all">All Generations</option>
+            <option v-for="generation in generations" :key="generation.name" :value="generation.name">
+              Generation {{ generation.name.replace('generation-', '').toUpperCase() }}
+            </option>
           </select>
+          <button v-if="generationsError" class="retry-btn" @click="openFilters">Retry loading generations</button>
         </div>
 
         <button @click="showFilterModal = false" class="apply-btn">Apply Filters</button>
       </div>
     </div>
 
-    <!-- Add Pokemon Modal -->
-    <div v-if="showAddModal" class="modal-overlay" @click.self="!isAdding && (showAddModal = false)">
-      <div class="modal-content animate-pop">
-        <div class="modal-header">
-          <h3 class="modal-title">Add Pokémon</h3>
-          <button v-if="!isAdding" @click="showAddModal = false" class="close-btn">
-            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
-          </button>
-        </div>
-
-        <div v-if="isAdding" class="modal-loading">
-          <div class="pokeball-spinner">
-            <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M 5,50 A 45,45 0 0,1 95,50 Z" fill="#FF4B4B" />
-              <path d="M 5,50 A 45,45 0 0,0 95,50 Z" fill="#FFFFFF" />
-              <line x1="5" y1="50" x2="95" y2="50" stroke="#333333" stroke-width="8" />
-              <circle cx="50" cy="50" r="45" stroke="#333333" stroke-width="8" fill="none" />
-              <circle cx="50" cy="50" r="14" fill="#FFFFFF" stroke="#333333" stroke-width="8" />
-              <circle cx="50" cy="50" r="5" fill="#FFFFFF" stroke="#BBBBBB" stroke-width="2" />
-            </svg>
-          </div>
-          <p class="loading-text">Fetching data for <strong>{{ newPokemonName }}</strong>...</p>
-          <span class="loading-subtext">This may take a few seconds</span>
-        </div>
-
-        <div v-else>
-          <div class="filter-group">
-            <label for="new-pokemon-name">Pokémon Name</label>
-            <input
-              v-model="newPokemonName"
-              type="text"
-              id="new-pokemon-name"
-              placeholder="Ex: Mewtwo, Charizard"
-              class="modal-input"
-              @keyup.enter="handleAddPokemon"
-              autofocus
-            />
-          </div>
-
-          <p v-if="addError" class="modal-error-text">{{ addError }}</p>
-
-          <div class="modal-actions-horizontal">
-            <button @click="showAddModal = false" class="modal-btn-cancel">Cancel</button>
-            <button @click="handleAddPokemon" class="apply-btn-inline" :disabled="!newPokemonName.trim()">
-              Add
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -334,7 +239,7 @@ const totalCount = computed(() => entries.value.length)
   align-items: center;
 }
 
-.add-btn, .info-btn {
+.info-btn {
   background: none;
   border: none;
   color: #B0B0B0;
@@ -347,12 +252,12 @@ const totalCount = computed(() => entries.value.length)
   justify-content: center;
 }
 
-.add-btn:hover, .info-btn:hover {
+.info-btn:hover {
   color: #4F5B93;
   background: #F0F2F8;
 }
 
-.add-btn svg, .info-btn svg {
+.info-btn svg {
   width: 24px;
   height: 24px;
 }
@@ -439,32 +344,6 @@ const totalCount = computed(() => entries.value.length)
   background: #F5F5F5;
   border-radius: 10px;
   width: fit-content;
-}
-
-.counter-crawled {
-  font-size: 14px;
-  font-weight: 800;
-  color: #4F5B93;
-}
-
-.counter-sep {
-  font-size: 12px;
-  color: #CCC;
-}
-
-.counter-total {
-  font-size: 14px;
-  font-weight: 700;
-  color: #999;
-}
-
-.counter-label {
-  font-size: 10px;
-  font-weight: 600;
-  color: #BBB;
-  margin-left: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 /* ---- Grid ---- */
@@ -665,33 +544,6 @@ const totalCount = computed(() => entries.value.length)
   margin-bottom: 10px;
 }
 
-.status-options {
-  display: flex;
-  gap: 8px;
-  background: #F5F5F5;
-  padding: 4px;
-  border-radius: 12px;
-}
-
-.status-options button {
-  flex: 1;
-  padding: 10px 0;
-  border-radius: 10px;
-  border: none;
-  background: none;
-  font-size: 12px;
-  font-weight: 600;
-  color: #888;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.status-options button.active {
-  background: #FFFFFF;
-  color: #333;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
-}
-
 .filter-select {
   width: 100%;
   padding: 14px 16px;
@@ -742,96 +594,17 @@ const totalCount = computed(() => entries.value.length)
 }
 
 /* ====== ADD POKEMON MODAL ====== */
-.modal-input {
-  width: 100%;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid #EAEAEA;
-  background: #FFFFFF;
-  font-size: 13px;
-  font-weight: 600;
-  color: #444;
-  outline: none;
-  margin-top: 4px;
-  font-family: inherit;
-}
 
-.modal-input:focus {
-  border-color: #4F5B93;
-}
-
-.modal-error-text {
-  font-size: 12px;
-  color: #FF4444;
-  margin-top: 8px;
-  margin-bottom: 8px;
-  text-align: left;
-}
-
-.modal-actions-horizontal {
+.pagination {
   display: flex;
-  gap: 12px;
-  margin-top: 16px;
-}
-
-.modal-btn-cancel {
-  flex: 1;
-  padding: 12px;
-  border-radius: 12px;
-  font-size: 13px;
-  font-weight: 700;
-  border: none;
-  background: #F0F0F0;
-  color: #666;
-  cursor: pointer;
-  transition: opacity 0.2s;
-  font-family: inherit;
-}
-
-.modal-btn-cancel:hover {
-  opacity: 0.85;
-}
-
-.apply-btn-inline {
-  flex: 1;
-  padding: 12px;
-  border-radius: 12px;
-  background: #4F5B93;
-  color: white;
-  border: none;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.2s, opacity 0.2s;
-  font-family: inherit;
-}
-
-.apply-btn-inline:hover:not(:disabled) {
-  background: #3D4A7A;
-}
-
-.apply-btn-inline:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.modal-loading {
-  display: flex;
-  flex-direction: column;
+  justify-content: center;
   align-items: center;
-  padding: 20px 0;
-  text-align: center;
+  gap: 12px;
+  margin-block: 20px;
 }
 
-.loading-text {
-  font-size: 13px;
-  color: #555;
-  margin-top: 12px;
-}
-
-.loading-subtext {
-  font-size: 11px;
-  color: #AAA;
-  margin-top: 4px;
+.pagination button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 </style>

@@ -1,35 +1,23 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { formatName } from '@/api/pokeApi'
 import { getPokemonImageById, typeBgColors } from '@/data/pokemons'
 
 const props = defineProps({
-  name: { type: String, required: true },
-  isCrawled: { type: Boolean, default: false },
-  data: { type: Object, default: null },
+  entry: { type: Object, required: true },
+  type: { type: String, default: 'all' },
 })
 
-const formattedNumber = computed(() => {
-  if (!props.data?.national_number) return ''
-  return String(props.data.national_number).padStart(3, '0')
-})
-
-const bgColor = computed(() => {
-  if (!props.isCrawled || !props.data?.types?.[0]) return '#D5D8DC'
-  return typeBgColors[props.data.types[0]] || '#C6C6A7'
-})
-
-const imageUrl = computed(() => {
-  if (!props.data?.national_number) return ''
-  return getPokemonImageById(props.data.national_number)
-})
+const imageFailed = ref(false)
+const number = computed(() => String(props.entry.id).padStart(3, '0'))
+const bgColor = computed(() => typeBgColors[formatName(props.type)] ?? '#E5E7EB')
 </script>
 
 <template>
   <router-link
-    :to="{ name: 'pokemon-detail', params: { name: name } }"
+    :to="{ name: 'pokemon-detail', params: { name: entry.name } }"
     class="pokemon-card"
-    :class="{ 'is-shadow': !isCrawled }"
-    :id="`pokemon-card-${name}`"
+    :id="`pokemon-card-${entry.name}`"
     :style="{ backgroundColor: bgColor }"
   >
     <!-- Pokeball watermark -->
@@ -42,12 +30,10 @@ const imageUrl = computed(() => {
       </svg>
     </div>
 
-    <!-- Crawled: real image -->
-    <div v-if="isCrawled && imageUrl" class="card-image">
-      <img :src="imageUrl" :alt="name" loading="lazy" />
+    <div v-if="!imageFailed" class="card-image">
+      <img :src="getPokemonImageById(entry.id)" alt="" loading="lazy" decoding="async" @error="imageFailed = true" />
     </div>
 
-    <!-- Uncrawled: silhouette with question mark -->
     <div v-else class="card-silhouette">
       <svg viewBox="0 0 100 100" class="silhouette-icon">
         <circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="3" opacity="0.3"/>
@@ -60,9 +46,8 @@ const imageUrl = computed(() => {
 
     <!-- Info -->
     <div class="card-info">
-      <span class="card-name">{{ name }}</span>
-      <span v-if="isCrawled && formattedNumber" class="card-number">{{ formattedNumber }}</span>
-      <span v-else class="card-discover">Tap to discover</span>
+      <span class="card-name">{{ entry.label }}</span>
+      <span class="card-number">#{{ number }}</span>
     </div>
   </router-link>
 </template>
@@ -89,11 +74,6 @@ const imageUrl = computed(() => {
 
 .pokemon-card:active {
   transform: translateY(-1px) scale(0.98);
-}
-
-/* Shadow / uncrawled state */
-.is-shadow {
-  background: #D5D8DC !important;
 }
 
 .pokeball-wm {
@@ -162,10 +142,6 @@ const imageUrl = computed(() => {
   line-height: 1.2;
 }
 
-.is-shadow .card-name {
-  color: rgba(0,0,0,0.45);
-}
-
 .pokemon-card:not(.is-shadow) .card-name {
   color: rgba(0,0,0,0.7);
 }
@@ -178,12 +154,4 @@ const imageUrl = computed(() => {
   margin-top: 1px;
 }
 
-.card-discover {
-  display: block;
-  font-size: 9px;
-  font-weight: 600;
-  color: rgba(0,0,0,0.25);
-  margin-top: 2px;
-  font-style: italic;
-}
 </style>

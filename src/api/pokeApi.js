@@ -1,59 +1,143 @@
-const BASE_URL = '/api'
+const baseUrl = 'https://pokeapi.co/api/v2/'
+const requests = new Map()
 
-/**
- * GET /pokemons/lista-txt
- * Returns array of all Pokémon names from the server's wish list.
- */
-export async function getNameList() {
-  const res = await fetch(`${BASE_URL}/listAll`)
-  if (!res.ok) throw new Error(`Failed to fetch name list: ${res.status}`)
-  return res.json()
+function request(path) {
+  const url = new URL(path, baseUrl).href
+  if (!requests.has(url)) {
+    const pending = fetch(url, { signal: AbortSignal.timeout(15000) })
+      .then(response => {
+        if (response.status === 404) return null
+        if (!response.ok) throw new Error(`PokéAPI returned HTTP ${response.status}`)
+        return response.json()
+      })
+      .then(data => {
+        if (data === null) requests.delete(url)
+        return data
+      })
+      .catch(error => {
+        requests.delete(url)
+        throw error
+      })
+    requests.set(url, pending)
+  }
+  return requests.get(url)
 }
 
-/**
- * GET /pokemons
- * Returns all crawled Pokémon from the server's pokemons.json.
- */
-export async function getAllCrawled() {
-  const res = await fetch(`${BASE_URL}/pokemons`)
-  if (!res.ok) throw new Error(`Failed to fetch crawled pokemons: ${res.status}`)
-  return res.json()
+async function listResources(resource) {
+  const results = []
+  let next = `${resource}/?limit=2000`
+  while (next) {
+    const page = await request(next)
+    results.push(...page.results)
+    next = page.next
+  }
+  return results
 }
 
-/**
- * GET /pokemons/{name}
- * Returns a single Pokémon by name (case-insensitive).
- * Returns null if not found (404).
- */
+export function normalizePokemonName(value) {
+  return value.trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
+    .replace(/♀/g, '-f').replace(/♂/g, '-m').replace(/[.:'’]/g, '')
+    .replace(/[\s_]+/g, '-')
+    .replace(/^nidoran([fm])$/, 'nidoran-$1')
+}
+
+export function formatName(name) {
+  const special = {
+    'nidoran-f': 'Nidoran♀', 'nidoran-m': 'Nidoran♂', 'mr-mime': 'Mr. Mime',
+    'mime-jr': 'Mime Jr.', 'mr-rime': 'Mr. Rime', farfetchd: 'Farfetch’d',
+    sirfetchd: 'Sirfetch’d', flabebe: 'Flabébé', 'type-null': 'Type: Null',
+  }
+  return special[name] ?? name.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
+}
+
+function resourceId({ url }) {
+  return Number(url.split('/').filter(Boolean).at(-1))
+}
+
+function catalogEntry(resource) {
+  return { name: resource.name, label: formatName(resource.name), id: resourceId(resource) }
+}
+
+export async function getCatalog() {
+  const species = await listResources('pokemon-species')
+  return species.map(catalogEntry).sort((a, b) => a.id - b.id)
+}
+
+export function getGenerations() {
+  return listResources('generation')
+}
+
+export async function getGenerationSpecies(name) {
+  const generation = await request(`generation/${name}/`)
+  return new Set(generation.pokemon_species.map(resourceId))
+}
+
+export async function getTypeMembers(name) {
+  const type = await request(`type/${name}/`)
+  return new Set(type.pokemon.map(({ pokemon }) => resourceId(pokemon)))
+}
+
+const stats = {
+  hp: 'hp', attack: 'attack', defense: 'defense',
+  'special-attack': 'sp_atk', 'special-defense': 'sp_def', speed: 'speed',
+}
+
 export async function getPokemonByName(name) {
-  const res = await fetch(`${BASE_URL}/pokemons/${encodeURIComponent(name)}`)
-  if (res.status === 404) return null
-  if (!res.ok) throw new Error(`Failed to fetch pokemon ${name}: ${res.status}`)
-  return res.json()
+  let key = normalizePokemonName(name)
+  if (/^#?\d+$/.test(key)) key = String(Number(key.replace(/^#/, '')))
+  key = encodeURIComponent(key)
+
+  let pokemon = await request(`pokemon/${key}/`)
+  const species = await request(pokemon?.species.url ?? `pokemon-species/${key}/`)
+  if (!species && !pokemon) return null
+  if (!species) throw new Error('Species data unavailable')
+
+  if (!pokemon) {
+    const defaultVariety = species.varieties.find(variety => variety.is_default)
+    if (!defaultVariety) throw new Error('Default variety unavailable')
+    pokemon = await request(defaultVariety.pokemon.url)
+    if (!pokemon) throw new Error('Pokémon data unavailable')
+  }
+
+  return {
+    name: pokemon.is_default ? formatName(species.name) : formatName(pokemon.name),
+    national_number: species.id,
+    category: species.genera.find(entry => entry.language.name === 'en')?.genus,
+    description: species.flavor_text_entries.find(entry => entry.language.name === 'en')
+      ?.flavor_text.replace(/\s+/g, ' '),
+    generation: species.generation.name.replace('generation-', '').toUpperCase(),
+    height: pokemon.height / 10,
+    weight: pokemon.weight / 10,
+    types: pokemon.types.map(({ type }) => formatName(type.name)),
+    abilities: pokemon.abilities.map(({ ability, is_hidden }) => ({
+      name: formatName(ability.name),
+      category: is_hidden ? 'Hidden' : null,
+    })),
+    stats: Object.fromEntries(pokemon.stats.map(({ stat, base_stat }) => [stats[stat.name] ?? stat.name, base_stat])),
+    image: pokemon.sprites.other?.['official-artwork']?.front_default ?? pokemon.sprites.front_default,
+    varieties: species.varieties.map(({ pokemon: variety }) => catalogEntry(variety)),
+    varietyId: pokemon.id,
+    moves: pokemon.moves.map(({ move }) => formatName(move.name)).sort(),
+    evolutionUrl: species.evolution_chain?.url,
+    speciesName: species.name,
+  }
 }
 
-/**
- * POST /pokemons/crawl?names=Name1,Name2
- * Crawls the given Pokémon names on demand.
- * Returns { status, mensagem, pokemons: [...] }
- */
-export async function crawlPokemons(names) {
-  const nameStr = Array.isArray(names) ? names.join(',') : names
-  const res = await fetch(`${BASE_URL}/pokemons/crawl?names=${encodeURIComponent(nameStr)}`, {
-    method: 'POST',
-  })
-  if (!res.ok) throw new Error(`Failed to crawl: ${res.status}`)
-  return res.json()
+function findEvolution(node, speciesName, previous = null) {
+  const current = catalogEntry(node.species)
+  if (current.name === speciesName) {
+    return { previous, next: node.evolves_to.map(child => catalogEntry(child.species)) }
+  }
+  for (const child of node.evolves_to) {
+    const match = findEvolution(child, speciesName, current)
+    if (match) return match
+  }
+  return null
 }
 
-/**
- * DELETE /pokemons/{name}
- * Removes a Pokémon from the server's database.
- */
-export async function deletePokemon(name) {
-  const res = await fetch(`${BASE_URL}/pokemons/${encodeURIComponent(name)}`, {
-    method: 'DELETE',
-  })
-  if (!res.ok) throw new Error(`Failed to delete ${name}: ${res.status}`)
-  return res.json()
+export async function getEvolution(pokemon) {
+  if (!pokemon.evolutionUrl) return null
+  const result = await request(pokemon.evolutionUrl)
+  if (!result) throw new Error('Evolution chain unavailable')
+  return findEvolution(result.chain, pokemon.speciesName)
 }
